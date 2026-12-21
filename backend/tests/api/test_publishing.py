@@ -44,6 +44,8 @@ def test_answer_checks_then_publish_creates_bulletin_1_and_official(
     _with_late_rider(desk, live_stage)
     preview = ok(desk.get(f"/stages/{live_stage}/publish-preview"))
     [check] = preview["open_checks"]
+    assert check["bibs"] == [9]
+    assert preview["out"] == []
     decision = {"kind": "TIME_LIMIT_DECISION", "check_key": check["key"], "answer": "REINSTATE"}
     ok(desk.record(live_stage, [decision], role="JURY", reason="crash in the last 10 km"))
     body = ok(desk.publish(live_stage))
