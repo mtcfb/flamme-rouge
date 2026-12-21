@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A new push to the same branch or PR cancels the run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Where the jobs run: GitHub's ubuntu-latest by default. A repository variable CI_RUNS_ON
+# (a JSON label list, e.g. ["self-hosted","linux"]) moves them to your own Linux runner with
+# Docker, without editing this file. The backend and frontend jobs run inside pinned
+# containers, so the result does not depend on what the host has installed.
+# A self-hosted runner executes pull requests' code on that machine: use one only while the
+# repository is private, or allow only trusted pull requests.
+
+jobs:
+  backend:
+    name: Backend · lint, types, tests
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    container: python:3.12-slim-bookworm
+    defaults:
+      run:
+        working-directory: backend
+    # No database service yet: nothing needs one until the database tests in M3.
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -e ".[dev]"
+      - run: ruff check app tests
+      - run: ruff format --check app tests
+      - run: mypy
+      - run: pytest
+      - name: Hand the workspace back to the runner user
+        if: always()
+        working-directory: .
+        run: chown -R "$(stat -c %u:%g "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"
+
+  frontend:
+    name: Frontend · types, tests, build
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    container: node:22-bookworm-slim # not Alpine: JavaScript actions cannot run in Alpine job containers
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Hand the workspace back to the runner user
+        if: always()
+        working-directory: .
+        run: chown -R "$(stat -c %u:%g "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"
+
+  compose:
+    name: One-command start · docker compose
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    env:
+      # Its own project name, so a stack you run by hand on the same machine is left alone.
+      COMPOSE_PROJECT_NAME: flamme-rouge-ci
+      # Not 8080, which other things on a shared runner may hold.
+      WEB_PORT: "18080"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Random database password for this run
+        run: |
+          password="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Web page and API answer through nginx, database ok
+        run: |
+          curl --fail --silent --show-error "http://localhost:$WEB_PORT/" | grep -q "Flamme Rouge"
+          curl --fail --silent --show-error "http://localhost:$WEB_PORT/api/v1/health" | tee /dev/stderr | grep -q '"database":"ok"'
+          curl --fail --silent --show-error --output /dev/null "http://localhost:$WEB_PORT/api/docs"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
