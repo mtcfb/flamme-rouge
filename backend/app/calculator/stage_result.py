@@ -57,8 +57,12 @@ def renumber_road(rows: Sequence[StageRow], removed: Collection[int]) -> list[St
 
 
 def order_itt(finishes: Sequence[EventIn], removed: Collection[int]) -> list[StageRow]:
-    """Time trial: each rider keeps their own time; identical times share the place."""
-    ordered = sorted(finishes, key=lambda e: (e.payload["time_ms"], e.seq))
+    """Time trial: each rider keeps their own time; identical times share the place.
+
+    Tied riders are listed by entry, not by the order the times were typed in, so the same
+    times always give the same result.
+    """
+    ordered = sorted(finishes, key=lambda e: (e.payload["time_ms"], e.entry_ids[0]))
     rows = [
         StageRow(
             entry_id=e.entry_ids[0],
