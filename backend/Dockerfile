@@ -11,6 +11,11 @@ COPY pyproject.toml ./
 COPY app ./app
 RUN pip install . && useradd --create-home --uid 10001 api
 
+COPY alembic.ini entrypoint.sh ./
+COPY alembic ./alembic
+RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
+
 USER api
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# Migrates the database, then starts the API.
+CMD ["./entrypoint.sh"]
