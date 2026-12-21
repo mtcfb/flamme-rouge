@@ -4,7 +4,7 @@
 
 Flamme Rouge is a platform to run, publish and follow bicycle races. Organisers set up an edition and its stages, timekeepers record the race, the jury checks and publishes the official result, and the public follows stage results and standings as they change.
 
-> **Status: work in progress.** Built in milestones. Done so far: the results calculator, then the runnable skeleton (database, API, web). Next: CI, the data model and API, live updates and the simulator, seed data, and the web app. This README grows with them.
+> **Status: work in progress.** Built in milestones. Done so far: the results calculator, then the runnable skeleton (database, API, web) and CI. Next: the data model and API, live updates and the simulator, seed data, and the web app. This README grows with them.
 >
 > The calculator came before the skeleton on purpose: the race rules are the riskiest part, and as pure functions they could be built and tested before any container existed.
 
@@ -35,6 +35,8 @@ backend/
   app/main.py        the API, under /api/v1
   tests/             calculator and API tests
 frontend/            Vite, React and TypeScript
+.github/workflows/   CI on pull requests and on main: lint, types, tests, and a full compose start
+                     (runs on a self-hosted Linux runner with Docker)
 ```
 
 ## Develop and test without Docker
