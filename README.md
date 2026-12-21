@@ -4,7 +4,21 @@
 
 Flamme Rouge is a platform to run, publish and follow bicycle races. Organisers set up an edition and its stages, timekeepers record the race, the jury checks and publishes the official result, and the public follows stage results and standings as they change.
 
-> **Status: work in progress.** This repository is being built in milestones. The results calculator comes first; the database, API, live updates, seed data and web app follow. This README grows with them.
+> **Status: work in progress.** Built in milestones. Done so far: the results calculator, then the runnable skeleton (database, API, web). Next: CI, the data model and API, live updates and the simulator, seed data, and the web app. This README grows with them.
+>
+> The calculator came before the skeleton on purpose: the race rules are the riskiest part, and as pure functions they could be built and tested before any container existed.
+
+## Run it
+
+Requires Docker. No accounts, no `.env` file: the database uses local demo credentials unless you set your own (copy `.env.example` to `.env`).
+
+```
+docker compose up --build
+```
+
+- Web: http://localhost:8080 (shows "API ok · database ok" once everything is up)
+- API docs: http://localhost:8080/api/docs
+- Port 8080 taken? `WEB_PORT=8090 docker compose up --build`, or set it in `.env`.
 
 ## Documents
 
@@ -15,22 +29,33 @@ Flamme Rouge is a platform to run, publish and follow bicycle races. Organisers 
 ## Layout
 
 ```
+docker-compose.yml   db (PostgreSQL 16), api (FastAPI), web (React behind nginx, proxies /api)
 backend/
-  app/calculator/   results calculator: pure functions, no database, no web framework
-  tests/calculator/ its tests
+  app/calculator/    results calculator: pure functions, no database, no web framework
+  app/main.py        the API, under /api/v1
+  tests/             calculator and API tests
+frontend/            Vite, React and TypeScript
 ```
 
-## Run the calculator tests
+## Develop and test without Docker
 
-Requires Python 3.12 or later.
+Backend (Python 3.12 or later):
 
 ```
 cd backend
 python -m venv .venv
-.venv/Scripts/python -m pip install pytest hypothesis ruff mypy   # on macOS/Linux: .venv/bin/python
+.venv/Scripts/python -m pip install -e ".[dev]"   # on macOS/Linux: .venv/bin/python
 .venv/Scripts/python -m pytest
 .venv/Scripts/python -m ruff check app tests
 .venv/Scripts/python -m mypy
+.venv/Scripts/python -m uvicorn app.main:app --reload   # API on :8000
 ```
 
-The one-command `docker compose up` setup arrives with the infrastructure milestone.
+Frontend (Node 22):
+
+```
+cd frontend
+npm ci
+npm test
+npm run dev   # on :5173, proxies /api to :8000
+```
