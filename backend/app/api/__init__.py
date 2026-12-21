@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter
 
-from app.api import auth, setup
+from app.api import auth, run, setup
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth.router)
 router.include_router(setup.router)
+router.include_router(run.router)
