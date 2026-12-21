@@ -4,9 +4,9 @@
 
 Flamme Rouge is a platform to run, publish and follow bicycle races. Organisers set up an edition and its stages, timekeepers record the race, the jury checks and publishes the official result, and the public follows stage results and standings as they change.
 
-> **Status: work in progress.** Built in milestones. Done so far: the results calculator, then the runnable skeleton (database, API, web) and CI. Next: the data model and API, live updates and the simulator, seed data, and the web app. This README grows with them.
+> **Status:** the MVP is built: results calculator, data model and API, live updates, race simulator, seed data and the web app. Still to come before delivery: screenshots in this README. The tag `v1.0.0` marks the delivered version.
 >
-> The calculator came before the skeleton on purpose: the race rules are the riskiest part, and as pure functions they could be built and tested before any container existed.
+> The calculator came first on purpose: the race rules are the riskiest part, and as pure functions they could be built and tested before any container existed.
 
 ## Run it
 
@@ -16,15 +16,45 @@ Requires Docker. No accounts, no `.env` file: the database uses local demo crede
 docker compose up --build
 ```
 
-- Web: http://localhost:8080 (shows "API ok · database ok" once everything is up)
+- Web: http://localhost:8080
 - API docs: http://localhost:8080/api/docs
 - Port 8080 taken? `WEB_PORT=8090 docker compose up --build`, or set it in `.env`.
+
+On the first start the API fills the database with demo data (set `SEED_DEMO=0` to start empty). An old database volume keeps its old data: to start again from the seed, run `docker compose down -v` first.
+
+### What you will find
+
+- **Tour of the Taurus 2026**, a seven-stage race caught mid-race: stages 1–4 are official (stage 3 was republished after a correction), stage 5 is closed with open checks for the jury, stages 6 and 7 are scheduled.
+- **Bosphorus Classic**: the 2025 edition is completed, the 2026 edition is ready. **Cappadocia GP** is still a draft.
+- Two organisations, so you can see that each one sees only its own races.
+
+### Sign in (demo only)
+
+The public pages need no sign-in. For the staff pages, use **Staff sign-in**; the page lists the demo accounts and fills the form when you pick one. Every demo account has the same password, shown on that page.
+
+| Account | Role |
+|---|---|
+| `organiser@taurus.test` | organiser of Taurus Cycling |
+| `timekeeper@taurus.test` | timekeeper |
+| `jury@taurus.test` | jury |
+| `organiser@anatolia.test` | organiser of a second organisation |
+
+### A short walk-through
+
+1. Open the home page. Follow **Tour of the Taurus** to see a stage result, the standings tabs (stage, GC, points, mountains, youth, team) and an official bulletin.
+2. Sign in as the timekeeper, open the race office and the race desk of stage 6, and press **Simulate the race**. In another tab, open the public page of stage 6: it updates as the simulator records the stage.
+3. When the simulator is done, close the finish. Sign in as the jury, answer the open checks with a reason and publish: the stage becomes official and a numbered bulletin appears.
+4. Sign in as an organiser to set up a new race: race and rules, stages, start list (with a row-by-row preview), then "ready".
+
+The simulator records through the same path a timekeeper uses; it never closes a finish and never decides a check. [`/simulator-preview.html`](frontend/public/simulator-preview.html) is a draft sketch of how it plays a stage; it will be redesigned in phase 2.
 
 ## Documents
 
 - [DESIGN.md](DESIGN.md): product and technical design (users, MVP scope, domain, flows, architecture, decisions, scale).
-- [docs/](docs/): the MVP spec, decision records and the AWS design.
+- [docs/](docs/): the MVP spec, decision records and the [AWS design](docs/aws-infra.md).
 - [AI_USAGE.md](AI_USAGE.md): how AI tools were used, where they helped and where they failed.
+
+The diagrams are written as code, not drawn by hand: the architecture and flow diagrams are Mermaid blocks inside the Markdown files, which GitHub draws, and the AWS picture was generated from an Eraser diagram-as-code source (kept in [docs/aws-infra.md](docs/aws-infra.md)) and exported as a PNG.
 
 ## Layout
 
@@ -32,16 +62,22 @@ docker compose up --build
 docker-compose.yml   db (PostgreSQL 16), api (FastAPI), web (React behind nginx, proxies /api)
 backend/
   app/calculator/    results calculator: pure functions, no database, no web framework
-  app/main.py        the API, under /api/v1
-  tests/             calculator and API tests
-frontend/            Vite, React and TypeScript
-.github/workflows/   CI on pull requests and on main: lint, types, tests, and a full compose start
-                     (GitHub's ubuntu-latest; the CI_RUNS_ON variable can point it at your own runner)
+  app/db/            models, session; schema built by Alembic migrations (alembic/)
+  app/auth/          sign-in, JWT, roles per organisation
+  app/services/      set-up, recording, versions, publishing, public reads
+  app/api/           the API under /api/v1: public, auth, set-up, race day, live stream, simulation
+  app/simulator/     deterministic stage plan and the runner that records it
+  app/seed/          demo data
+  tests/             calculator, API, simulation and acceptance tests
+frontend/            Vite, React and TypeScript: public pages, race desk, organiser set-up
+.github/workflows/   CI on pull requests and on main: lint, types, tests on PostgreSQL, and a full
+                     compose start (GitHub's ubuntu-latest; the CI_RUNS_ON variable can point it at
+                     your own runner)
 ```
 
 ## Develop and test without Docker
 
-Backend (Python 3.12 or later):
+Backend (Python 3.12 or later). The tests use an in-memory SQLite database; set `TEST_DATABASE_URL` to run them on PostgreSQL, as CI does.
 
 ```
 cd backend
@@ -50,8 +86,18 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 .venv/Scripts/python -m ruff check app tests
 .venv/Scripts/python -m mypy
+```
+
+To run the API on its own, point `DATABASE_URL` at a database, create the schema and seed it:
+
+```
+export DATABASE_URL=sqlite:///demo.db   # PowerShell: $env:DATABASE_URL = "sqlite:///demo.db"
+.venv/Scripts/python -m alembic upgrade head
+.venv/Scripts/python -m app.seed.seed
 .venv/Scripts/python -m uvicorn app.main:app --reload   # API on :8000
 ```
+
+Without `JWT_SECRET` a random key is made at each start, so sign-ins end when the API restarts. Set `JWT_SECRET` if you run more than one API process.
 
 Frontend (Node 22):
 

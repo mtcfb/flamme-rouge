@@ -43,6 +43,10 @@ flowchart TD
   API -. staff tokens .-> COG[Cognito]
 ```
 
+The same architecture with AWS icons, drawn in Eraser from the [source at the end of this page](#eraser-source) (diagram as code):
+
+![Target architecture on AWS, drawn in Eraser: viewers and officials reach CloudFront through Route 53 and AWS WAF; an Application Load Balancer sends API and live-stream traffic to tasks in two Availability Zones; the database, Redis, workers, Kinesis streams and backups sit behind them.](img/aws-infra-eraser.png)
+
 Every service runs tasks in both Availability Zones, so losing one AZ halves capacity but stops nothing. The database and Redis each have a primary in AZ a and a copy in AZ b. Timing workers write results through the same ingest transaction as the API.
 
 ## Why each piece
@@ -125,7 +129,7 @@ No price list: these are the assumptions that drive cost, to be checked with rea
 
 ## Eraser source
 
-Paste into an Eraser *cloud architecture* diagram for a version with AWS icons. Export it as `docs/img/aws-infra-eraser.png`.
+The picture in the overview was generated from this source: paste it into an Eraser *cloud architecture* diagram for the version with AWS icons, and export it as `docs/img/aws-infra-eraser.png`.
 
 ```
 Viewers [icon: users]
