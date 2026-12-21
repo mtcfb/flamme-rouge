@@ -8,14 +8,16 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.auth.access import CurrentUser
+from app.auth.access import CurrentUser, organisation_of_stage, require
 from app.db.models import Bulletin, Stage, StageVersion
 from app.db.session import get_session
 from app.errors import Invalid, NotFound
 from app.services import publishing, recording, versions
 from app.services.recording import NewEvent
+from app.simulator import runner
 
 router = APIRouter(prefix="/stages", tags=["race day"])
+STAFF = ("ORGANISER", "TIMEKEEPER", "JURY")
 DbSession = Annotated[Session, Depends(get_session)]
 
 
@@ -170,6 +172,34 @@ def close(
 ) -> dict[str, Any]:
     version = recording.close(session, stage_id, user, body.expected_version)
     return version_out(session, stage_id, version)
+
+
+class SimulationIn(BaseModel):
+    finish_now: bool = False
+
+
+@router.post("/{stage_id}/simulation")
+def simulate(
+    stage_id: int, body: SimulationIn, user: CurrentUser, session: DbSession
+) -> dict[str, Any]:
+    """Starts the stage if needed and records a simulated race: over about three minutes, or
+    every starter's outcome at once with ``finish_now``. Never decides and never closes."""
+    if body.finish_now:
+        version = runner.finish_now(session, stage_id, user)
+        return {**version_out(session, stage_id, version), "running": False}
+    return runner.start(session, stage_id, user)
+
+
+@router.get("/{stage_id}/simulation")
+def simulation_status(stage_id: int, user: CurrentUser, session: DbSession) -> dict[str, Any]:
+    require(session, user.id, organisation_of_stage(session, stage_id), *STAFF)
+    return runner.status(stage_id)
+
+
+@router.delete("/{stage_id}/simulation")
+def stop_simulation(stage_id: int, user: CurrentUser, session: DbSession) -> dict[str, Any]:
+    require(session, user.id, organisation_of_stage(session, stage_id), "TIMEKEEPER", "JURY")
+    return runner.stop(stage_id)
 
 
 @router.get("/{stage_id}/publish-preview")
