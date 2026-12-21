@@ -2,9 +2,9 @@
 
 ## Tools and how I used them
 
-- **Claude Code** was my assistant. It researched, drafted the documents and mockups, and will write the code.
+- **Claude Code** was my assistant. It researched, drafted the documents and mockups, and wrote the code and tests.
 - **Codex** was my reviewer. I took its reviews of the design back to Claude Code and decided which points to act on.
-- **Plugins:** superpowers (an approved design before any code, then a written plan), graphify and BuildPartner.ai.
+- **Plugins:** superpowers (an approved design before any code, then a written plan), UI/UX Pro Max (design and user-experience guidance for the web app), graphify and BuildPartner.ai.
 
 For my day-to-day work I also automate tasks with Hermes agents and Paperclip. I kept them out of this project on purpose: for an MVP delivered against a deadline, I wanted two tools whose every step I could see, check and stop. Every turn is logged in a private journal: what I asked, what the AI did, where it was wrong and what I decided.
 
@@ -41,6 +41,29 @@ The AI produced a complete architecture quickly, but it missed things a producti
 - *What I changed by hand:* I required an entry layer (CDN, WAF, load balancer) in the architecture, and kept the reviewed design document unchanged unless I approve each edit.
 
 Also worth noting: I first pushed for rules as replaceable components, then asked whether that was overthinking for a problem backed by one piece of research. It was. I simplified it to settings per race plus one tested function per rule.
+
+## Implementation
+
+The AI wrote code and tests quickly, and the checks (types, lint, tests, CI) caught its logic errors. What no check caught was security hygiene around the code: I found it by reading every diff, not only the result.
+
+**1. Secrets in the repository and in CI**
+- *How I used it:* Claude Code wrote the compose file, the CI workflow and the database setup. I reviewed each diff for secrets.
+- *Where it failed:* It wrote the database password into the compose file. When it fixed that, it left the same password in the CI workflow it had written itself, in two places: the Postgres service and the test database URL. I found both; the AI had not. A reviewer reading the repository takes such a line for a real secret.
+- *Where it helped:* Asked, it agreed and fixed each one without weakening the demo:
+  - Compose reads the credentials from the environment with demo-only defaults, so `docker compose up` still needs no setup.
+  - CI makes a random password for each run, masks it in the logs and passes it through the environment, which also tests the credentials-from-env path end to end.
+  - For the database used by tests, it used trust authentication: the database exists only inside the job, so there is no password to leak. When I challenged that line a third time, it showed that the diff holds no password (`flamme` is the user name), and named what a real one would cost: a repository secret I would have to add.
+- *What I changed by hand:* The rule: no password in any workflow or compose file; demo defaults only for the local one-command start.
+
+**2. Checking the built app against the design**
+- *How I used it:* After the AI had built the app and tested it running, I asked it to compare it with the user flows and features in `DESIGN.md`. Later I asked the same against the jury and timekeeper mockups, and for every function a staff member could need during a race.
+- *Where it failed:* It had found the app working, yet three things the design promises were missing: the race desk had no button to cancel a stage (the API had it), the organiser could see the race rules but not change them, and set-up locked when a race became ready instead of when it starts. It found them only when asked to compare. The mockup comparison showed smaller differences: no pause for the simulator, no gap column in the last finishers, and no count of finished and still-racing riders.
+- *Where it helped:* It read `DESIGN.md` without editing it and listed each gap with its cause (screen missing while the API existed, or a rule applied at the wrong moment). It also said what it had never run in a browser: the timekeeper role, a one-day race, correcting an official stage, and `docker compose up`; it did not claim everything was covered. It then built the three fixes with tests.
+- *What I changed by hand:* I asked for the comparison and told it to fix the gaps in the app, not in the design: `DESIGN.md` stays the reference and changes only when I say so. The mockup differences I left for later.
+
+Also worth noting: the look of the web app comes from the UI/UX Pro Max plugin. Its design-system search gave a dark, road-race style, and its interaction rules shaped the details: touch targets of at least 44 px, motion that stops for people who ask for less of it, and no external images. I kept the brand red, then pushed the result further: one style for every page including sign-in and staff pages, bicycle drawings riding along the hero road, and numbers on the home page that open filtered lists. I judged each result by looking at it in a browser, on a laptop and at phone width, and changed what looked wrong.
+
+Also worth noting: I asked for Swagger early on, so a reviewer can try the API without reading code. The AI did not add a tool: it used the documentation FastAPI generates from the code, served at `/api/docs`, and CI checks that the page answers.
 
 ## What the research did not cover
 
