@@ -1,6 +1,6 @@
 export type Health = { api: string; database: string };
 
-/** One line for the start page: what is up and what is not. */
+/** One line for the footer: what is up and what is not. */
 export function healthLabel(health: Health | null): string {
   if (health === null) return "API unreachable";
   const database = health.database === "ok" ? "database ok" : "database unavailable";

@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Edition, Entry, Race, Rider, Stage, StageVersion, Team
+from app.db.models import Checkpoint, Edition, Entry, Race, Rider, Stage, StageVersion, Team
 from app.errors import NotFound
 from app.services import versions
 from app.services.publishing import bulletins_of
@@ -203,9 +203,22 @@ def under_review_before(session: Session, stage: Stage) -> list[int]:
 def stage_page(session: Session, stage_id: int) -> dict[str, Any]:
     stage, edition = public_stage(session, stage_id)
     status, version = versions.public_view(session, stage)
+    race = session.get_one(Race, edition.race_id)
+    checkpoints = session.scalars(
+        select(Checkpoint).where(Checkpoint.stage_id == stage.id).order_by(Checkpoint.km)
+    )
     page = {
         **stage_header(stage, status, version),
         "edition_id": edition.id,
+        "race": {"name": race.name, "kind": race.kind, "year": edition.year},
+        "edition_stages": [
+            {"stage_id": s.id, "number": s.number, "status": versions.public_view(session, s)[0]}
+            for s in versions.stages_of(session, edition.id)
+        ],
+        "checkpoints": [
+            {"id": c.id, "kind": c.kind, "name": c.name, "km": float(c.km), "category": c.category}
+            for c in checkpoints
+        ],
         "notice": {"under_review_stage_numbers": under_review_before(session, stage)},
         "bulletins": [b.number for b in bulletins_of(session, stage.id)],
     }
@@ -276,7 +289,8 @@ def bulletin(session: Session, stage_id: int, number: int) -> dict[str, Any]:
         raise NotFound()
     return {
         **stage_header(stage, "OFFICIAL", found.stage_version),
-        "number": found.number,
+        "number": found.number,  # the bulletin's; the stage's is stage_number
+        "stage_number": stage.number,
         "published_by": found.author_name,
         "published_at": found.content["published_at"],
         "decisions": found.content["decisions"],
