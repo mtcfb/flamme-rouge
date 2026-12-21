@@ -1,0 +1,49 @@
+# One command, no accounts, no .env: docker compose up --build
+# Web: http://localhost:8080 · API docs: http://localhost:8080/api/docs
+# (WEB_PORT changes the host port when 8080 is taken.)
+#
+# Database credentials come from the environment or a .env file (see .env.example).
+# The defaults are for the local demo only; the database publishes no port.
+name: flamme-rouge
+
+x-postgres-env: &postgres-env
+  POSTGRES_USER: ${POSTGRES_USER:-flamme}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flamme}
+  POSTGRES_DB: ${POSTGRES_DB:-flamme}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: *postgres-env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./backend
+    environment:
+      <<: *postgres-env
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
