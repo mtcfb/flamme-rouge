@@ -14,6 +14,7 @@ from app.db.models import Stage, User
 from app.db.session import get_session
 from app.services import public, versions
 from app.services.recording import AFTER_CLOSE, bib_map
+from app.simulator import runner
 
 router = APIRouter(prefix="/stages", tags=["race day"])
 DbSession = Annotated[Session, Depends(get_session)]
@@ -78,4 +79,5 @@ def console(stage_id: int, user: CurrentUser, session: DbSession) -> dict[str, A
         "starters": sorted(bib_of[i] for i in versions.starters(session, stage)),
         "outcome": public.outcome_view(session, stage.edition_id, content) if content else None,
         "allowed": allowed(stage.status, roles_in(session, user.id, organisation_id)),
+        "simulation": runner.status(stage.id),
     }
