@@ -4,7 +4,7 @@
 
 Flamme Rouge is a platform to run, publish and follow bicycle races. Organisers set up an edition and its stages, timekeepers record the race, the jury checks and publishes the official result, and the public follows stage results and standings as they change.
 
-> **Status:** the MVP is built: results calculator, data model and API, live updates, race simulator, seed data and the web app. Still to come before delivery: screenshots in this README. The tag `v1.0.0` marks the delivered version.
+> **Status:** the MVP is built: results calculator, data model and API, live updates, race simulator, seed data and the web app. The tag `v1.0.0` marks the delivered version.
 >
 > The calculator came first on purpose: the race rules are the riskiest part, and as pure functions they could be built and tested before any container existed.
 
@@ -30,7 +30,7 @@ On the first start the API fills the database with demo data (set `SEED_DEMO=0` 
 
 ### Sign in (demo only)
 
-The public pages need no sign-in. For the staff pages, use **Staff sign-in**; the page lists the demo accounts and fills the form when you pick one. Every demo account has the same password, shown on that page.
+The public pages need no sign-in. For the staff pages, use **Staff sign-in**; the page lists the demo accounts and fills the form when you pick one. Every demo account has the same password, `demo1234` (local demo only; the sign-in page shows it too).
 
 | Account | Role |
 |---|---|
@@ -47,6 +47,26 @@ The public pages need no sign-in. For the staff pages, use **Staff sign-in**; th
 4. Sign in as an organiser to set up a new race: race and rules, stages, start list (with a row-by-row preview), then "ready".
 
 The simulator records through the same path a timekeeper uses; it never closes a finish and never decides a check. [`/simulator-preview.html`](frontend/public/simulator-preview.html) is a draft sketch of how it plays a stage; it will be redesigned in phase 2.
+
+## Screenshots
+
+Taken from the demo data, after `docker compose up`.
+
+**Home page.** The race on the road now, the number of races and stages, and a way into every list.
+
+![Home page: the race in progress, with a stage-by-stage status strip, the race leader and a link to the live stage](docs/img/home.png)
+
+**Official stage result and standings.** Stage 4 is official; the tabs switch between the stage, general, points, mountains, youth and team classifications.
+
+![Stage 4 of the Tour of the Taurus, official, with the stage result and the classification tabs](docs/img/stage-result.png)
+
+**Race desk for the jury.** Stage 5 is closed but not published: two checks wait for a decision, each answered with a reason, and publishing stays blocked until both are answered.
+
+![Race desk for stage 5: the list of recorded entries and the two checks that need a jury decision](docs/img/race-desk.png)
+
+**On a phone.** A provisional result says so in words, so nobody mistakes it for the official one.
+
+<img src="docs/img/stage-phone.png" alt="Stage 5 on a phone: a notice says the result is provisional until the jury publishes it" width="300">
 
 ## Documents
 
