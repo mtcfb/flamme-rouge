@@ -1,31 +1,29 @@
-import { StrictMode, useEffect, useState } from "react";
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow-condensed/600.css";
+import "./styles.css";
+import "./home.css";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 
-import { fetchHealth, healthLabel, type Health } from "./health";
+import { AuthProvider } from "./api/auth";
+import { App } from "./App";
 
-function App() {
-  const [health, setHealth] = useState<Health | null | undefined>(undefined);
-
-  useEffect(() => {
-    fetchHealth().then(setHealth);
-  }, []);
-
-  return (
-    <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 640, margin: "4rem auto" }}>
-      <h1>
-        Flamme <span style={{ color: "#d81e05" }}>Rouge</span>
-      </h1>
-      <p>Run, publish and follow bicycle races.</p>
-      <p role="status">{health === undefined ? "Checking…" : healthLabel(health)}</p>
-      <p>
-        <a href="/api/docs">API docs</a>
-      </p>
-    </main>
-  );
-}
+const queries = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 1_000 } },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <QueryClientProvider client={queries}>
+      <AuthProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

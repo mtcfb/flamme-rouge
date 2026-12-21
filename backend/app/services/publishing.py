@@ -84,13 +84,20 @@ def preview(session: Session, stage_id: int, user: User) -> dict[str, Any]:
     content = latest.content if latest else {"rows": [], "checks": []}
     later = [s for s in versions.stages_of(session, stage.edition_id) if s.number > stage.number]
     effects = {"OFFICIAL": "REISSUE", "UNDER_REVIEW": "RECALCULATE"}
+    bib_of = _bib_of(session, stage)
     return {
         "stage_id": stage.id,
         "status": stage.status,
         "version": latest.version if latest else None,
-        "open_checks": versions.open_checks(latest),
+        "open_checks": [
+            {**c, "bibs": [bib_of[i] for i in c["entry_ids"]]} for c in versions.open_checks(latest)
+        ],
         "decisions": decisions(session, stage),
-        "out": [r for r in content["rows"] if r["status"] != "FINISHED"],
+        "out": [
+            {"bib": bib_of[r["entry_id"]], "status": r["status"]}
+            for r in content["rows"]
+            if r["status"] != "FINISHED"
+        ],
         "changes": changes_since(session, stage, previous.last_event_seq if previous else 0),
         "later_stages": [
             {
