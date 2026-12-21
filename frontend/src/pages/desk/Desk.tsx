@@ -126,6 +126,11 @@ export function Desk() {
           </button>
         )}
       </div>
+      <p className="muted small">
+        <a href="/simulator-preview.html" target="_blank" rel="noreferrer">
+          How the simulator plays a stage (draft preview, redesigned in phase 2)
+        </a>
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}

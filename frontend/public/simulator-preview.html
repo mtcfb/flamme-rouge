@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flamme Rouge · Simulator preview (draft)</title>
+<!-- Preview only. The real app self-hosts its fonts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+    --c-bg: #0b1220; --c-surface: #131c2e; --c-ink: #f1f5f9; --c-muted: #cbd5e1; --c-subtle: #94a3b8;
+    --c-border: rgba(255,255,255,.13); --c-row: #1a2438;
+    --c-flag: #dc2626; --c-flag-soft: rgba(220,38,38,.2); --c-flag-text: #fca5a5;
+    --c-prov: #fdba74; --c-prov-soft: rgba(234,88,12,.2);
+    --c-off: #86efac; --c-off-soft: rgba(34,197,94,.18);
+    --c-info: #93c5fd; --c-info-soft: rgba(59,130,246,.2);
+    --j-yellow: #facc15; --j-green: #16a34a; --j-polka: #dc2626; --j-white: #fff;
+    --r-md: 10px; --r-lg: 14px;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 var(--font-body); color: var(--c-ink); background: var(--c-bg); }
+  .num { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: .01em; margin: 0; }
+  button, select { font: inherit; }
+  :focus-visible { outline: 3px solid var(--c-info); outline-offset: 2px; border-radius: 4px; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 28px 20px 64px; }
+  header.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; }
+  header.top h1 { font-size: 34px; line-height: 1.05; text-transform: uppercase; font-style: italic; }
+  header.top h1 b { color: var(--c-flag); }
+  header.top p { margin: 6px 0 0; color: var(--c-muted); max-width: 760px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--c-border); background: var(--c-surface); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 600; }
+  .btn { color: var(--c-ink); }
+  .btn.primary { background: var(--c-flag); color: #fff; border-color: var(--c-flag); }
+  select.btn { background: var(--c-field, #0f172a); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .clock { font: 700 26px/1 var(--font-display); min-width: 92px; text-align: right; }
+  .clock small { display: block; font: 500 12px/1.3 var(--font-body); color: var(--c-subtle); }
+
+  .caption { margin: 18px 0 14px; background: #1e293b; border: 1px solid var(--c-border); color: #fff; border-radius: var(--r-md); padding: 10px 14px; display: flex; gap: 10px; align-items: center; min-height: 46px; }
+  .caption .tag { font: 700 12px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.14); border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+
+  .card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+  .card > .hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--c-border); }
+  .card > .hd h2 { font-size: 20px; }
+  .card > .bd { padding: 12px 16px; }
+  .eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--c-subtle); }
+
+  /* profile strip */
+  .profile .bd { padding: 4px 8px 8px; }
+  .profile svg { width: 100%; height: auto; display: block; }
+  .profile .note { font-size: 13px; color: var(--c-subtle); padding: 0 8px 4px; }
+  .cluster rect { fill: #475569; }
+  .cluster.lead rect { fill: var(--c-flag); }
+  .cluster text { fill: #fff; font: 700 11px var(--font-body); }
+  .cluster .name { fill: var(--c-ink); font: 600 11px var(--font-body); }
+  .cp text { font: 600 11px var(--font-body); fill: var(--c-muted); }
+  .cp line { stroke: var(--c-border); stroke-dasharray: 3 3; }
+  .cp.passed text { fill: var(--c-off); }
+
+  .grid { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,.9fr) 380px; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 1150px) { .grid { grid-template-columns: 1fr; } .phone { margin: 0 auto; } }
+
+  /* status badges */
+  .badge { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/1 var(--font-body); letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 5px 9px; }
+  .badge.live { background: var(--c-flag-soft); color: var(--c-flag-text); }
+  .badge.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-flag); animation: pulse 1.2s infinite; }
+  .badge.prov { background: var(--c-prov-soft); color: var(--c-prov); }
+  .badge.sched { background: var(--c-row); color: var(--c-muted); }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  /* desk */
+  .simbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--c-row); border: 1px solid var(--c-border); border-radius: var(--r-md); }
+  .simbar .meter { flex: 1 1 160px; height: 8px; background: var(--c-border); border-radius: 999px; overflow: hidden; }
+  .simbar .meter i { display: block; height: 100%; width: 0; background: var(--c-flag); }
+  .ver { font: 700 13px/1 var(--font-body); background: var(--c-info-soft); color: var(--c-info); border-radius: 6px; padding: 4px 7px; }
+  .deskbtns { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+  .deskbtns .btn.go { background: var(--c-flag); color: #fff; border-color: var(--c-flag); }
+  .deskbtns .btn.pressed { box-shadow: 0 0 0 4px var(--c-info-soft); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--c-border); vertical-align: top; font-size: 14px; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--c-subtle); font-weight: 600; }
+  .log { max-height: 330px; overflow: auto; }
+  .log tr.new td { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--c-info-soft); } to { background: transparent; } }
+  .kind { font: 700 11px/1 var(--font-body); letter-spacing: .04em; padding: 3px 6px; border-radius: 4px; background: var(--c-row); border: 1px solid var(--c-border); white-space: nowrap; }
+  .kind.fin { background: var(--c-off-soft); border-color: transparent; color: var(--c-off); }
+  .kind.ab { background: var(--c-flag-soft); border-color: transparent; color: var(--c-flag); }
+  .mut { color: var(--c-subtle); }
+  .checks { margin-top: 12px; border-top: 1px solid var(--c-border); padding-top: 10px; }
+  .check { border: 1px solid rgba(251,146,60,.5); background: var(--c-prov-soft); border-radius: var(--r-md); padding: 10px 12px; margin-top: 8px; }
+  .check b { color: var(--c-prov); }
+  .info { border: 1px solid var(--c-border); background: var(--c-row); border-radius: var(--r-md); padding: 8px 12px; margin-top: 8px; font-size: 14px; color: var(--c-muted); }
+  .refused { border: 1px solid rgba(248,113,113,.5); background: var(--c-flag-soft); color: #fecaca; border-radius: var(--r-md); padding: 8px 12px; margin-top: 8px; font-size: 14px; }
+
+  /* SSE stream */
+  .sse { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; max-height: 520px; overflow: auto; }
+  .sse div { padding: 6px 8px; border-bottom: 1px dashed var(--c-border); overflow-wrap: anywhere; }
+  .sse div.new { animation: flash 1.6s ease-out; }
+  .sse .t { color: var(--c-subtle); }
+  .sse .fetch { color: var(--c-off); }
+
+  /* phone */
+  .phone { width: 380px; background: #020617; border: 1px solid var(--c-border); border-radius: 36px; padding: 14px; box-shadow: var(--shadow); }
+  .screen { background: #0f172a; border-radius: 26px; overflow: hidden; height: 720px; display: flex; flex-direction: column; }
+  .screen .bar { padding: 14px 16px 10px; border-bottom: 1px solid var(--c-border); }
+  .screen .bar .race { font-size: 13px; color: var(--c-subtle); }
+  .screen .bar h3 { font-size: 22px; line-height: 1.1; margin: 2px 0 6px; }
+  .screen .body { padding: 10px 16px 16px; overflow: auto; flex: 1; }
+  .screen h4 { margin: 14px 0 6px; font: 700 13px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--c-subtle); }
+  .screen td, .screen th { font-size: 13.5px; padding: 5px 4px; }
+  .screen td.r, .screen th.r { text-align: right; }
+  .screen .team { display: block; font-size: 12px; color: var(--c-subtle); }
+  .screen .hint { font-size: 13px; color: var(--c-muted); background: var(--c-row); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .screen .updated { font-size: 12px; color: var(--c-subtle); }
+  .draft { margin: 0 0 18px; border: 2px dashed #fbbf24; background: rgba(251,191,36,.12); color: #fde68a; border-radius: var(--r-md); padding: 12px 16px; font-weight: 600; }
+  .draft b { text-transform: uppercase; letter-spacing: .06em; }
+  .jersey { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #0003; margin-right: 5px; vertical-align: -1px; }
+  .j-y { background: var(--j-yellow); } .j-g { background: var(--j-green); } .j-p { background: radial-gradient(circle, var(--j-polka) 30%, #fff 32%) 0 0/5px 5px; } .j-w { background: var(--j-white); }
+  .endcard { display: none; margin-top: 16px; }
+  .endcard.show { display: block; }
+  .endcard ol { margin: 6px 0 0; padding-left: 20px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="draft" role="note"><b>Draft preview, not the final design.</b> This page is a throwaway sketch of how the simulator drives a stage. It will be redesigned in phase 2 together with the position-on-the-road view. What you see here may differ from the built app: the running app has its own simulator, race desk and public pages (the dark pages in the app are the current design).</div>
+  <header class="top">
+    <div>
+      <div class="eyebrow">Draft preview · not the built app · redesign planned for phase 2</div>
+      <h1>Flamme <b>Rouge</b> · the simulator, stage 6 (draft)</h1>
+      <p>Tour of the Taurus 2026, stage 6: a mountain stage with a summit finish, 148 km, 47 starters. The simulator sends events through the same recording path a timekeeper uses. Every accepted batch becomes a new version; the live stream only announces it, and the public page fetches it.</p>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="play" aria-pressed="true">Pause</button>
+      <button class="btn" id="replay">Replay</button>
+      <button class="btn" id="skip">Skip to end</button>
+      <label class="mut" for="speed">Speed</label>
+      <select id="speed" class="btn">
+        <option value="1">1× (the real simulator runs about 3 min)</option>
+        <option value="4" selected>4× (about 1 min)</option>
+        <option value="10">10×</option>
+      </select>
+      <div class="clock num" aria-hidden="true"><span id="clock">0:00:00</span><small>race time</small></div>
+    </div>
+  </header>
+
+  <div class="caption" aria-live="polite"><span class="tag" id="capTag">Start</span><span id="capText">The timekeeper starts the simulator on stage 6. Stage 5 was published by the jury earlier.</span></div>
+
+  <section class="card profile" aria-label="The simulator's internal plan of the race">
+    <div class="hd"><h2>What the simulator is playing</h2><span class="eyebrow">internal plan · not a product screen</span></div>
+    <div class="bd">
+      <svg id="prof" viewBox="0 0 1200 190" role="img" aria-label="Course profile with rider groups"></svg>
+      <div class="note">The MVP has no GPS: no screen shows riders on the road. The simulator uses this plan only to decide which events to record and when (positions on the road come in phase 3).</div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-label="Race desk">
+      <div class="hd">
+        <div><div class="eyebrow">Race desk · signed in as timekeeper</div><h2>Stage 6 · Alanya → Akdağ summit</h2></div>
+        <span class="badge sched" id="deskStatus">Scheduled</span>
+      </div>
+      <div class="bd">
+        <div class="simbar">
+          <b>Simulator</b><span class="mut">POST /stages/{id}/simulation</span>
+          <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+          <span class="ver" id="deskVer">no version</span>
+        </div>
+        <div class="deskbtns">
+          <button class="btn" disabled>Finish now</button>
+          <button class="btn" disabled>Stop</button>
+          <button class="btn" id="closeBtn" disabled>Close the finish</button>
+          <button class="btn" id="pubBtn" disabled>Publish</button>
+        </div>
+        <div class="log">
+          <table>
+            <thead><tr><th>Seq</th><th>Kind</th><th>What</th><th>By</th></tr></thead>
+            <tbody id="logBody"><tr><td colspan="4" class="mut">No entries yet.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="checks">
+          <div class="eyebrow">Checks · calculated from the events</div>
+          <div id="checks"><div class="info">None yet.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Live stream messages">
+      <div class="hd"><h2>Live stream</h2><span class="eyebrow">GET /stages/{id}/live</span></div>
+      <div class="bd sse" id="sse"><div class="mut">Open pages are listening. Each message says only which version exists, never what is in it.</div></div>
+    </section>
+
+    <div class="phone" aria-label="Public stage page on a phone">
+      <div class="screen">
+        <div class="bar">
+          <div class="race">Tour of the Taurus 2026 · stage 6 of 7</div>
+          <h3>Alanya → Akdağ summit</h3>
+          <span class="badge sched" id="pubStatus">Scheduled</span>
+          <span class="updated" id="pubVer"></span>
+        </div>
+        <div class="body" id="pubBody"><p class="mut">The stage starts at 11:30. Follow it here; no sign-in needed.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card endcard" id="endcard">
+    <div class="hd"><h2>Where the simulator stops, and what comes next</h2></div>
+    <div class="bd">
+      <ol>
+        <li>In the app the simulator never closes the finish and never decides. Here the timekeeper closed it, and the stage became <b>provisional</b>.</li>
+        <li>Petrov finished outside the time limit (winner's time + 15 % on a mountain stage). The calculator raised a check; only the jury can confirm or reinstate, with a reason.</li>
+        <li>Publishing is refused while that check is open: there is no "publish anyway".</li>
+        <li>No final-kilometres check: the rule does not apply to summit finishes.</li>
+        <li>Next in the demo (spec §9.1 step 5): the jury answers the check, publishes, and bulletin 1 of stage 6 makes it <b>official</b>.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ---------- seed data (fictional) ----------
+  const TEAMS = ["Anatolia Pro", "Iberia Ciclismo", "Nordvik", "Danube Racing", "Atlas Sport", "Bosphorus Cycling", "Alpine Velo", "Baltic Coast"];
+  const NAMES = ["Aksoy","Demir","Yıldız","Şahin","Arslan","Öztürk", "Mendes","Ruiz","Duval","Navarro","Ortega","Gil",
+                 "Berg","Strand","Nyberg","Dahl","Lindqvist","Eklund", "Horvat","Kovács","Popescu","Petrov","Ionescu","Varga",
+                 "Benali","Diallo","Okafor","Mensah","Ndiaye","Traoré", "Novak","Çelik","Kaya","Aydın","Koç","Erdem",
+                 "Rossi","Ferrandi","Moser","Gasser","Rinaldi","Keller", "Ozols","Brenner","Kalnins","Holm","Tamm","Sild"];
+  const R = {}; // bib -> rider
+  NAMES.forEach((n, i) => { R[i + 1] = { bib: i + 1, name: n, team: TEAMS[Math.floor(i / 6)] }; });
+  const OUT_BEFORE = [31]; // Novak, did not finish stage 5
+  const by = name => NAMES.indexOf(name) + 1;
+
+  const DIST = 148;
+  const CPS = [
+    { id: "s", name: "Sprint, Kargıcak", km: 52, kind: "SPRINT" },
+    { id: "c2", name: "Cat 2, Gökbel", km: 96, kind: "CLIMB", cat: "2" },
+    { id: "c1", name: "Cat 1, Dimçay", km: 121, kind: "CLIMB", cat: "1" },
+    { id: "f", name: "HC summit finish, Akdağ", km: 148, kind: "FINISH", cat: "HC" }
+  ];
+
+  // finishing order: [name, race time in seconds with ms]
+  const FIN = [
+    ["Varga", 16692.4],
+    ["Aksoy", 16696.9], ["Lindqvist", 16697.6],
+    ["Kaya", 16723.1], ["Brenner", 16723.8], ["Rossi", 16724.3],
+    ["Mendes", 16744.2], ["Okafor", 16744.7], ["Demir", 16745.1], ["Strand", 16745.5], ["Horvat", 16745.9], ["Moser", 16746.4], ["Ruiz", 16746.8], ["Diallo", 16747.3], ["Çelik", 16747.7],
+    ["Ferrandi", 17070.3], ["Duval", 17070.6], ["Şahin", 17071.0], ["Berg", 17071.4], ["Kovács", 17071.9], ["Benali", 17072.3], ["Aydın", 17072.8], ["Gasser", 17073.2], ["Ozols", 17073.7], ["Navarro", 17074.1], ["Nyberg", 17074.6], ["Popescu", 17075.0], ["Mensah", 17075.5], ["Koç", 17075.9], ["Rinaldi", 17076.4],
+    ["Yıldız", 18490.0], ["Arslan", 18490.4], ["Öztürk", 18490.9], ["Ortega", 18491.3], ["Gil", 18491.8], ["Dahl", 18492.2], ["Eklund", 18492.7], ["Ionescu", 18493.1], ["Ndiaye", 18493.6], ["Traoré", 18494.0], ["Erdem", 18494.5], ["Keller", 18494.9], ["Kalnins", 18495.4], ["Tamm", 18495.8], ["Sild", 18496.3],
+    ["Petrov", 19290.0]
+  ];
+  const BREAK = ["Ferrandi", "Duval", "Kaya", "Brenner"];
+  const GRUPPETTO = FIN.slice(30, 45).map(f => f[0]);
+  const DNF = { name: "Holm", km: 71, t: 6100 };
+  const finT = Object.fromEntries(FIN.map(f => [f[0], f[1]]));
+
+  // personal keyframes [race seconds, km]
+  function keyframes(name) {
+    if (name === DNF.name) return [[0, 0], [1250, 12], [4700, 52], [DNF.t, DNF.km]];
+    if (BREAK.includes(name)) {
+      const k = [[0, 0], [1250, 12], [4480, 52], [8050, 96]];
+      k.push(name === "Kaya" || name === "Brenner" ? [10900, 121] : [10960, 121]);
+      k.push([finT[name], DIST]); return k;
+    }
+    const k = [[0, 0], [1250, 12], [4700, 52], [8230, 96]];
+    if (name === "Petrov") k.push([11650, 121]);
+    else if (GRUPPETTO.includes(name)) k.push([11500, 121]);
+    else k.push([10990, 121]);
+    k.push([finT[name], DIST]); return k;
+  }
+  const RIDERS = NAMES.filter((n, i) => !OUT_BEFORE.includes(i + 1)).map(n => ({ ...R[by(n)], kf: keyframes(n) }));
+  function kmAt(r, t) {
+    const k = r.kf;
+    if (t <= 0) return 0;
+    for (let i = 1; i < k.length; i++) {
+      if (t <= k[i][0]) { const [t0, x0] = k[i - 1], [t1, x1] = k[i]; return x0 + (x1 - x0) * (t - t0) / (t1 - t0); }
+    }
+    return k[k.length - 1][1];
+  }
+  const RACE_END = 19290;
+
+  // ---------- formatting ----------
+  const pad = n => String(n).padStart(2, "0");
+  const clock = s => { s = Math.floor(s); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+  const raw = s => clock(s) + "." + String(Math.round((s % 1) * 1000)).padStart(3, "0");
+  const gap = s => { s = Math.round(s); if (s <= 0) return "s.t."; const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return "+" + (h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`); };
+  const label = n => `#${by(n)} ${n}`;
+
+  // official times: groups from gaps (1 s or more starts a new group), time of the group's first rider cut to seconds
+  const official = {}; let gStart = null, prev = null;
+  FIN.forEach(([n, t]) => { if (prev === null || t - prev >= 1) gStart = Math.floor(t); official[n] = gStart; prev = t; });
+  const WIN = official["Varga"];
+  const LIMIT = WIN * 115 / 100; // mountain stage: winner + 15 %
+
+  // ---------- race-day events the simulator records ----------
+  const sprintOrder = ["Ferrandi", "Duval", "Kaya", "Brenner", "Okafor", "Mendes", "Ruiz", "Benali", "Diallo", "Lindqvist", "Aksoy", "Varga", "Strand", "Horvat", "Çelik"];
+  const BATCHES = [];
+  const addBatch = (t, tag, caption, rows, pub) => BATCHES.push({ t, tag, caption, rows, pub });
+  addBatch(4700, "km 52", "Sprint at km 52: the breakaway of four passes 3:40 ahead. One batch of 15 passages is recorded and becomes a new version.",
+    sprintOrder.map((n, i) => ({ kind: "PASSAGE", what: `Sprint km 52 · place ${i + 1} · ${label(n)}` })),
+    s => s.cps.push({ name: "Sprint · km 52", order: sprintOrder.slice(0, 3), rest: "Peloton +3:40" }));
+  addBatch(DNF.t, "km 71", "A rider abandons. The simulator records an ABANDON (did not finish); the rider leaves every classification from this stage on.",
+    [{ kind: "ABANDON", what: `${label(DNF.name)} · did not finish · km 71` }],
+    s => s.out.push(`${label(DNF.name)}, did not finish (km 71)`));
+  addBatch(8050, "km 96", "Cat 2 climb: Kaya leads the breakaway over the top. Climb points go to the first four.",
+    ["Kaya", "Brenner", "Duval", "Ferrandi"].map((n, i) => ({ kind: "PASSAGE", what: `Cat 2 km 96 · place ${i + 1} · ${label(n)}` })),
+    s => s.cps.push({ name: "Cat 2 · km 96", order: ["Kaya", "Brenner", "Duval"], rest: "Peloton +3:00" }));
+  addBatch(10990, "km 121", "Cat 1 climb: the gap is down to 1:30. Ferrandi is dropped from the breakaway; the gruppetto forms behind.",
+    ["Kaya", "Brenner", "Duval", "Ferrandi", "Varga", "Aksoy"].map((n, i) => ({ kind: "PASSAGE", what: `Cat 1 km 121 · place ${i + 1} · ${label(n)}` })),
+    s => s.cps.push({ name: "Cat 1 · km 121", order: ["Kaya", "Brenner", "Duval"], rest: "GC group +1:30" }));
+  const groupsAt = [[0, 1], [1, 3], [3, 6], [6, 15], [15, 30], [30, 45], [45, 46]];
+  const finCaps = [
+    "Varga wins on the summit. A FINISH is recorded with the raw time to the millisecond.",
+    "Aksoy and Lindqvist 0.7 s apart: one group, so both get Aksoy's time. Groups come from the gaps, never from the places.",
+    "Kaya, the morning's attacker, holds on for fourth.",
+    "Nine riders in a line with sub-second gaps: one group, one time.",
+    "The second big group, with Ferrandi in the points jersey.",
+    "The gruppetto, inside the time limit.",
+    "Petrov, last and alone. He is over the time limit: the calculator raises a check, the jury will decide."
+  ];
+  groupsAt.forEach(([a, b], gi) => {
+    const slice = FIN.slice(a, b);
+    addBatch(slice[slice.length - 1][1], "Finish", finCaps[gi],
+      slice.map(([n, t], j) => ({ kind: "FINISH", what: `Place ${a + j + 1} · ${label(n)} · ${raw(t)}` })),
+      s => slice.forEach(([n], j) => s.fin.push({ place: a + j + 1, name: n })));
+  });
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const svg = $("prof"), NS = "http://www.w3.org/2000/svg";
+  const X0 = 40, X1 = 1170, Y0 = 160, Y1 = 34;
+  const ELEV = [[0, 20], [20, 150], [40, 90], [52, 60], [71, 300], [96, 980], [108, 520], [121, 1350], [128, 900], [134, 950], [148, 2250]];
+  const xOf = km => X0 + (X1 - X0) * km / DIST;
+  const elevAt = km => { for (let i = 1; i < ELEV.length; i++) if (km <= ELEV[i][0]) { const [a, ea] = ELEV[i - 1], [b, eb] = ELEV[i]; return ea + (eb - ea) * (km - a) / (b - a); } return ELEV[ELEV.length - 1][1]; };
+  const yOf = km => Y0 - (Y0 - Y1) * elevAt(km) / 2300;
+  function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; (parent || svg).appendChild(e); return e; }
+  function drawProfile() {
+    svg.innerHTML = "";
+    let d = `M${X0},${Y0} `; for (let km = 0; km <= DIST; km += 1) d += `L${xOf(km).toFixed(1)},${yOf(km).toFixed(1)} `; d += `L${X1},${Y0} Z`;
+    el("path", { d, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.5 });
+    for (let km = 0; km <= DIST; km += 20) el("text", { x: xOf(km), y: 180, "text-anchor": "middle", fill: "#94a3b8", "font-size": 11 }, null, `km ${km}`);
+    CPS.forEach(c => { const g = el("g", { class: "cp", id: "cp-" + c.id }); el("line", { x1: xOf(c.km), x2: xOf(c.km), y1: 18, y2: Y0 }, g); el("text", { x: c.id === "f" ? X1 : xOf(c.km), y: c.id === "f" ? 28 : 13, "text-anchor": c.id === "f" ? "end" : "middle" }, g, c.name); });
+    el("g", { id: "clusters" });
+  }
+  function drawClusters(t) {
+    const g = $("clusters"); g.innerHTML = "";
+    const pos = RIDERS.filter(r => !(r.name === DNF.name && t >= DNF.t)).map(r => ({ r, km: kmAt(r, t) })).sort((a, b) => b.km - a.km);
+    const clusters = [];
+    pos.forEach(p => { const c = clusters[clusters.length - 1]; if (c && c.km - p.km < 0.35) c.m.push(p); else clusters.push({ km: p.km, m: [p] }); });
+    clusters.forEach((c, i) => {
+      const x = xOf(c.km), y = yOf(c.km) + (i % 2 ? 18 : -10), cg = el("g", { class: "cluster" + (i === 0 && c.km < DIST ? " lead" : "") }, g);
+      const w = c.m.length > 9 ? 26 : 20;
+      el("rect", { x: x - w / 2, y: y - 9, width: w, height: 16, rx: 8 }, cg);
+      el("text", { x, y: y + 3, "text-anchor": "middle" }, cg, c.m.length);
+      if (c.m.length <= 4 && c.km < DIST) el("text", { class: "name", x, y: i % 2 ? y + 20 : y - 14, "text-anchor": "middle" }, cg, c.m.map(p => p.r.name).join(", "));
+    });
+    if (t >= DNF.t) { const x = xOf(DNF.km), y = yOf(DNF.km) - 8; el("text", { x, y, "text-anchor": "middle", fill: "#dc2626", "font-size": 14, "font-weight": 700 }, g, "✕"); }
+    CPS.forEach(c => { const passed = pos.some(p => p.km >= c.km); $("cp-" + c.id).classList.toggle("passed", passed); });
+  }
+
+  // ---------- state ----------
+  let st;
+  function reset() {
+    st = { raceT: 0, playT: 0, next: 0, version: 0, seq: 0, done: false, post: [], queue: [], running: true, pub: { status: "SCHEDULED", version: null, cps: [], out: [], fin: [] } };
+    $("logBody").innerHTML = '<tr><td colspan="4" class="mut">No entries yet.</td></tr>';
+    $("sse").innerHTML = '<div class="mut">Open pages are listening. Each message says only which version exists, never what is in it.</div>';
+    $("checks").innerHTML = '<div class="info">None yet.</div>';
+    $("endcard").classList.remove("show");
+    ["closeBtn", "pubBtn"].forEach(id => { $(id).disabled = true; $(id).classList.remove("pressed", "go"); });
+    setStatus("deskStatus", "SCHEDULED"); $("deskVer").textContent = "no version"; $("meter").style.width = "0";
+    renderPublic(); drawProfile(); drawClusters(0);
+    caption("Start", "The timekeeper starts the simulator on stage 6. Stage 5 was published by the jury earlier.");
+    $("play").textContent = "Pause"; $("play").setAttribute("aria-pressed", "true");
+    // start the stage: version 1, status LIVE
+    later(0.6, () => { newVersion("LIVE"); setStatus("deskStatus", "LIVE"); logRow("START", "Stage 6 started; set-up stays locked", "Timekeeper"); caption("Live", "Stage 6 is live. The simulator plays it through the recording path: a mountain stage gets a breakaway, an abandon and a rider over the time limit, so the jury has work."); });
+  }
+  const caption = (tag, text) => { $("capTag").textContent = tag; $("capText").textContent = text; };
+  const later = (sec, fn) => st.queue.push({ at: st.playT + sec, fn });
+  function setStatus(id, s) {
+    const e = $(id), map = { SCHEDULED: ["sched", "Scheduled"], LIVE: ["live", "Live"], PROVISIONAL: ["prov", "Provisional"] };
+    e.className = "badge " + map[s][0]; e.textContent = map[s][1];
+  }
+  function logRow(kind, what, who) {
+    const tb = $("logBody"); if (tb.querySelector("td[colspan]")) tb.innerHTML = "";
+    st.seq++;
+    const tr = document.createElement("tr"); tr.className = "new";
+    const cls = kind === "FINISH" ? "kind fin" : kind === "ABANDON" ? "kind ab" : "kind";
+    tr.innerHTML = `<td class="num mut">${kind === "START" || kind === "CLOSE" ? "–" : st.seq}</td><td><span class="${cls}">${kind}</span></td><td>${what}</td><td class="mut">${who}</td>`;
+    if (kind === "START" || kind === "CLOSE") st.seq--;
+    tb.prepend(tr);
+  }
+  function newVersion(status, applyPub) {
+    st.version++;
+    const v = st.version;
+    $("deskVer").textContent = "version " + v;
+    const sse = $("sse"); if (sse.querySelector(".mut")) sse.innerHTML = "";
+    const m = document.createElement("div"); m.className = "new";
+    m.innerHTML = `<span class="t">${clock(st.raceT)}</span> event: stage.updated<br>data: {"stage_id":6,"status":"${status}","version":${v}}`;
+    sse.prepend(m);
+    later(0.35, () => {
+      if (applyPub) applyPub(st.pub);
+      st.pub.status = status; st.pub.version = v; renderPublic();
+      const f = document.createElement("div"); f.className = "fetch new"; f.textContent = `page → GET /stages/{id} (version ${v})`; sse.prepend(f);
+    });
+  }
+  function fireBatch(b) {
+    b.rows.forEach(r => logRow(r.kind, r.what, "Simulator · timekeeper"));
+    caption(b.tag, b.caption);
+    newVersion("LIVE", b.pub);
+    if (b.rows.some(r => r.what.includes("Petrov"))) showCheck(false);
+  }
+  function showCheck(afterClose) {
+    $("checks").innerHTML =
+      `<div class="check"><b>Time limit</b> · ${label("Petrov")} · ${clock(official.Petrov)} against a limit of ${clock(LIMIT)} (winner's time + 15 %). <br><span class="mut">Jury answers: confirm (rider is out) or reinstate, with a reason.</span></div>` +
+      `<div class="info">No final-kilometres check: the protected zone does not apply to summit finishes.</div>` +
+      (afterClose ? `<div class="refused"><b>Publish refused (422):</b> 1 open check. A false alarm is answered like any other check; there is no "publish anyway".</div>` : "");
+  }
+
+  // ---------- public page ----------
+  function renderPublic() {
+    const p = st.pub; setStatus("pubStatus", p.status);
+    $("pubVer").textContent = p.version ? ` · version ${p.version}` : "";
+    const b = $("pubBody");
+    if (p.status === "SCHEDULED") { b.innerHTML = '<p class="mut">The stage starts at 11:30. Follow it here; no sign-in needed.</p>'; return; }
+    const finRows = p.fin.slice(0, 8).map(f => `<tr><td class="num">${f.place}</td><td>${f.name}<span class="team">${R[by(f.name)].team}</span></td><td class="num r">${f.place === 1 ? clock(official[f.name]) : gap(official[f.name] - WIN)}</td></tr>`).join("");
+    if (p.status === "LIVE") {
+      b.innerHTML =
+        (p.cps.length ? "<h4>Checkpoints passed</h4>" + p.cps.map(c => `<div style="margin-bottom:8px"><b>${c.name}</b><br>${c.order.map((n, i) => `${i + 1}. ${n}`).join(" · ")}<br><span class="mut">${c.rest}</span></div>`).join("") : '<p class="mut">Racing. Nothing has passed a checkpoint yet.</p>') +
+        (p.out.length ? "<h4>Out of the race</h4>" + p.out.map(o => `<div>${o}</div>`).join("") : "") +
+        (p.fin.length ? `<h4>Finishers · ${p.fin.length} of 46</h4><table><tbody>${finRows}</tbody></table>${p.fin.length > 8 ? `<div class="mut" style="font-size:13px;margin-top:4px">+ ${p.fin.length - 8} more</div>` : ""}` : "") +
+        '<div class="hint">Standings appear when the finish is closed: half a finish gives a wrong table.</div>';
+      return;
+    }
+    // PROVISIONAL
+    const gcRows = [["Aksoy", "27:02:28", "j-y"], ["Lindqvist", "+0:04", ""], ["Varga", "+0:08", "j-w"], ["Mendes", "+1:10", ""], ["Okafor", "+1:32", ""]]
+      .map((g, i) => `<tr><td class="num">${i + 1}</td><td>${g[2] ? `<span class="jersey ${g[2]}"></span>` : ""}${g[0]}<span class="team">${R[by(g[0])].team}</span></td><td class="num r">${g[1]}</td></tr>`).join("");
+    b.innerHTML =
+      '<div class="hint" style="margin-top:0;background:var(--c-prov-soft);color:var(--c-prov)"><b>Provisional.</b> Not yet confirmed by the jury; it can still change.</div>' +
+      `<h4>Stage result</h4><table><tbody>${finRows}</tbody></table>` +
+      `<h4>GC after stage 6 · provisional</h4><table><tbody>${gcRows}</tbody></table>` +
+      '<p style="font-size:13px;margin:10px 0 0"><span class="jersey j-y"></span>Aksoy · <span class="jersey j-g"></span>Ferrandi · <span class="jersey j-p"></span>Kaya · <span class="jersey j-w"></span>Varga</p>' +
+      '<div class="hint">The official bulletin appears here when the jury publishes.</div>';
+  }
+
+  // ---------- post-race steps (real time, independent of speed) ----------
+  function schedulePost(instant) {
+    const d = instant ? () => 0 : s => s;
+    later(d(1.2), () => caption("Done", "Simulator finished: every starter is accounted for (46 finished, 1 did not finish). It never closes the finish and never decides."));
+    later(d(1.2), () => { $("closeBtn").disabled = false; $("closeBtn").classList.add("go"); });
+    later(d(3.2), () => {
+      $("closeBtn").classList.add("pressed");
+      logRow("CLOSE", "Close the finish · expected version " + st.version + " · accepted", "Timekeeper");
+      setStatus("deskStatus", "PROVISIONAL"); newVersion("PROVISIONAL");
+      caption("Close", "The timekeeper closes the finish: every starter has a finish or an abandon, places and times are consistent. The stage becomes provisional.");
+    });
+    later(d(5.2), () => { $("pubBtn").disabled = false; $("pubBtn").classList.add("pressed"); showCheck(true); caption("Jury", "The jury tries to publish: refused while the time-limit check is open. Only the jury can confirm or reinstate Petrov, with a reason."); });
+    later(d(7), () => { $("endcard").classList.add("show"); st.running = false; $("play").textContent = "Play"; $("play").setAttribute("aria-pressed", "false"); });
+  }
+
+  // ---------- loop ----------
+  let last = null;
+  function frame(now) {
+    if (last === null) last = now;
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (st.running) {
+      st.playT += dt;
+      const started = st.version > 0;
+      if (started && !st.done) {
+        st.raceT = Math.min(st.raceT + dt * 92 * +$("speed").value, RACE_END);
+        while (st.next < BATCHES.length && BATCHES[st.next].t <= st.raceT) fireBatch(BATCHES[st.next++]);
+        if (st.next >= BATCHES.length && st.raceT >= RACE_END) { st.done = true; schedulePost(false); }
+      }
+      st.queue.sort((a, b) => a.at - b.at);
+      while (st.queue.length && st.queue[0].at <= st.playT) st.queue.shift().fn();
+    }
+    $("clock").textContent = clock(st.raceT);
+    $("meter").style.width = (100 * st.raceT / RACE_END).toFixed(1) + "%";
+    drawClusters(st.raceT);
+    requestAnimationFrame(frame);
+  }
+
+  function skipToEnd() {
+    st.running = true;
+    while (st.queue.length) { st.queue.sort((a, b) => a.at - b.at); st.queue.shift().fn(); }
+    if (st.version === 0) { newVersion("LIVE"); setStatus("deskStatus", "LIVE"); }
+    st.raceT = RACE_END;
+    while (st.next < BATCHES.length) fireBatch(BATCHES[st.next++]);
+    st.done = true; schedulePost(true);
+    for (let i = 0; i < 4; i++) { st.playT += 1; while (st.queue.length) { st.queue.sort((a, b) => a.at - b.at); st.queue.shift().fn(); } }
+  }
+
+  $("play").addEventListener("click", () => {
+    if (st.done && !st.running && !st.queue.length) { reset(); return; }
+    st.running = !st.running;
+    $("play").textContent = st.running ? "Pause" : "Play";
+    $("play").setAttribute("aria-pressed", String(st.running));
+  });
+  $("replay").addEventListener("click", reset);
+  $("skip").addEventListener("click", skipToEnd);
+
+  reset();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) skipToEnd();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

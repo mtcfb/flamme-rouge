@@ -10,6 +10,7 @@ import { Login } from "./pages/Login";
 import { NewRace } from "./pages/setup/NewRace";
 import { Setup } from "./pages/setup/Setup";
 import { Stage } from "./pages/Stage";
+import { Races } from "./pages/Races";
 import { StaffHome } from "./pages/staff/StaffHome";
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Calendar />} />
+        <Route path="/races" element={<Races />} />
         <Route path="/editions/:id" element={<Edition />} />
         <Route path="/stages/:id" element={<Stage />} />
         <Route path="/stages/:id/bulletins/:number" element={<Bulletin />} />
@@ -32,3 +34,4 @@ export function App() {
     </Routes>
   );
 }
+

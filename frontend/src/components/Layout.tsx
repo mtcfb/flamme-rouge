@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../api/auth";
 import { fetchHealth, healthLabel, type Health } from "../health";
@@ -7,6 +7,7 @@ import { fetchHealth, healthLabel, type Health } from "../health";
 export function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const home = useLocation().pathname === "/";
   const [health, setHealth] = useState<Health | null | undefined>(undefined);
   useEffect(() => {
     fetchHealth().then(setHealth);
@@ -14,7 +15,7 @@ export function Layout() {
   const staff = (user?.memberships.length ?? 0) > 0;
 
   return (
-    <div className="shell">
+    <div className={home ? "shell home-shell" : "shell"}>
       <header className="top">
         <Link to="/" className="brand" aria-label="Flamme Rouge, home">
           <span className="flag" aria-hidden="true" />
@@ -41,7 +42,7 @@ export function Layout() {
           )}
         </nav>
       </header>
-      <main className="page">
+      <main className={home ? "page-wide" : "page"}>
         <Outlet />
       </main>
       <footer className="foot">
