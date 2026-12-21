@@ -6,6 +6,8 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Response, status
 from pydantic import BaseModel
 
+from app import errors
+from app.api import router
 from app.db import database_ok
 
 app = FastAPI(
@@ -15,6 +17,8 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json",
 )
+errors.install(app)
+app.include_router(router)
 
 
 class Health(BaseModel):

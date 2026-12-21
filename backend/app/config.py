@@ -7,6 +7,8 @@ demo only, so ``docker compose up`` needs no ``.env``; set your own values in ``
 """
 
 import os
+import secrets
+from functools import lru_cache
 from urllib.parse import quote
 
 LOCAL_DEFAULTS = {
@@ -29,3 +31,15 @@ def database_url() -> str:
     password = quote(_env("POSTGRES_PASSWORD"), safe="")
     host, port, name = _env("POSTGRES_HOST"), _env("POSTGRES_PORT"), _env("POSTGRES_DB")
     return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
+
+
+@lru_cache(maxsize=1)
+def jwt_secret() -> str:
+    """Signing key for tokens. Without JWT_SECRET a random key is made at start: tokens then
+    last until the API restarts, and no key is ever written in the repository."""
+    return os.environ.get("JWT_SECRET") or secrets.token_urlsafe(32)
+
+
+def jwt_minutes() -> int:
+    """How long a token is valid. A race day is long; the default is 12 hours."""
+    return int(os.environ.get("JWT_MINUTES") or 720)
