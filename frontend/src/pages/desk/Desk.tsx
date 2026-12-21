@@ -20,6 +20,7 @@ export function Desk() {
   const client = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
   const { data: c, error: loadError, isLoading } = useQuery({
     queryKey: ["console", stageId],
     queryFn: () => apiGet<Console>(`/stages/${stageId}/console`),
@@ -129,6 +130,29 @@ export function Desk() {
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+      {a.cancel && (
+        <details className="panel">
+          <summary>Cancel this stage</summary>
+          <p className="muted small">
+            A cancelled stage is shown as cancelled with your reason, and the race goes on without it.
+          </p>
+          <label className="field">
+            Reason (required, shown to the public)
+            <textarea rows={2} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy || !cancelReason.trim() || sim.running}
+            onClick={() => action(() => apiSend("POST", `/stages/${stageId}/cancel`, { reason: cancelReason.trim() }))}
+          >
+            Cancel stage {s.number}
+          </button>
+        </details>
+      )}
+      {c.status === "CANCELLED" && (
+        <p className="notice">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : ""}.</p>
       )}
 
       <div className="desk">
